@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product DNA X-Ray — Стабил Инженеринг</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:#03060f;}
+body{font-family:'Roboto',sans-serif;-webkit-font-smoothing:antialiased;color:#e0e8f0;}
+
+/* ── STAGE ── */
+.stage{
+  position:fixed;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+
+/* scanlines overlay */
+.stage::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:200;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,20,40,.15) 2px,rgba(0,20,40,.15) 4px);
+}
+
+/* ambient glow bg */
+.bg-glow{
+  position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 60% at 50% 50%, rgba(0,60,120,.25) 0%,transparent 65%),
+    radial-gradient(ellipse 30% 40% at 20% 50%, rgba(235,62,23,.06) 0%,transparent 60%),
+    radial-gradient(ellipse 30% 40% at 80% 50%, rgba(235,62,23,.06) 0%,transparent 60%);
+}
+
+/* corner brackets */
+.bracket{position:absolute;width:40px;height:40px;pointer-events:none;}
+.bracket.tl{top:24px;left:24px;border-top:1px solid rgba(0,200,255,.25);border-left:1px solid rgba(0,200,255,.25);}
+.bracket.tr{top:24px;right:24px;border-top:1px solid rgba(0,200,255,.25);border-right:1px solid rgba(0,200,255,.25);}
+.bracket.bl{bottom:24px;left:24px;border-bottom:1px solid rgba(0,200,255,.25);border-left:1px solid rgba(0,200,255,.25);}
+.bracket.br{bottom:24px;right:24px;border-bottom:1px solid rgba(0,200,255,.25);border-right:1px solid rgba(0,200,255,.25);}
+
+/* logo */
+.logo{
+  position:absolute;top:22px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;z-index:50;
+  opacity:.7;
+}
+.logo-div{width:1px;height:20px;background:rgba(0,200,255,.2);}
+.logo-label{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.12em;color:rgba(0,200,255,.5);text-transform:uppercase;}
+.logo-label span{color:#eb3e17;}
+
+/* scan status */
+.scan-status{
+  position:absolute;top:22px;right:28px;
+  font-family:'Roboto Mono',monospace;font-size:11px;
+  color:rgba(0,200,255,.45);letter-spacing:.1em;
+  display:flex;align-items:center;gap:8px;
+}
+.status-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:#00c8ff;
+  box-shadow:0 0 6px #00c8ff;
+  animation:pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.4;}50%{opacity:1;}}
+
+.scan-label-bottom{
+  position:absolute;bottom:22px;left:50%;transform:translateX(-50%);
+  font-family:'Roboto Mono',monospace;font-size:10px;color:rgba(0,200,255,.3);
+  letter-spacing:.14em;text-transform:uppercase;cursor:pointer;
+  transition:color .3s;
+}
+.scan-label-bottom:hover{color:rgba(0,200,255,.7);}
+
+/* ── HEADLINE ── */
+.headline{
+  position:absolute;top:60px;left:50%;transform:translateX(-50%);
+  text-align:center;z-index:50;white-space:nowrap;
+  opacity:0;animation:fadeInH .8s .3s ease forwards;
+}
+.headline-title{
+  font-family:'Roboto',sans-serif;font-weight:300;
+  font-size:22px;letter-spacing:.12em;text-transform:uppercase;
+  color:rgba(200,220,240,.75);
+}
+.headline-title span{color:#00c8ff;font-weight:400;}
+.headline-sub{
+  font-family:'Roboto Mono',monospace;font-size:11px;
+  letter-spacing:.1em;color:rgba(0,200,255,.3);
+  margin-top:4px;
+}
+@keyframes fadeInH{from{opacity:0;transform:translateX(-50%) translateY(-6px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+/* ── MAIN LAYOUT ── */
+.xray-layout{
+  position:relative;
+  display:flex;align-items:center;gap:0;
+  width:100%;max-width:1140px;height:100%;
+  padding:100px 40px 60px;
+}
+
+/* ── LEFT PANEL — layer labels ── */
+.panel-left{
+  width:240px;flex-shrink:0;
+  display:flex;flex-direction:column;gap:12px;
+  padding-right:32px;
+}
+.layer-info{
+  opacity:0;transform:translateX(-20px);
+  transition:opacity .5s ease,transform .5s ease;
+  padding:10px 14px;
+  border-radius:6px;
+  border-left:2px solid;
+  cursor:pointer;
+}
+.layer-info.revealed{opacity:1;transform:translateX(0);}
+.layer-info:hover{filter:brightness(1.15);}
+.li-num{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.1em;opacity:.5;margin-bottom:3px;}
+.li-name{font-size:15px;font-weight:500;margin-bottom:5px;}
+.li-desc{font-size:12px;opacity:.55;line-height:1.5;}
+.li-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.li-chip{font-family:'Roboto Mono',monospace;font-size:10px;padding:2px 8px;border-radius:3px;letter-spacing:.06em;opacity:.7;}
+
+/* ── CENTER — product xray ── */
+.xray-center{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+
+.xray-wrap{
+  position:relative;
+  width:220px;height:480px;
+}
+
+/* product silhouette */
+.product-silhouette{
+  position:absolute;inset:0;
+  filter:drop-shadow(0 0 20px rgba(0,80,160,.4));
+}
+
+/* layer fills inside product — clipped to product shape */
+.layer-fills{
+  position:absolute;inset:0;
+  overflow:hidden;
+}
+.layer-fill{
+  position:absolute;left:0;right:0;
+  opacity:0;
+  transition:opacity .6s ease;
+  mix-blend-mode:screen;
+}
+.layer-fill.revealed{opacity:1;}
+
+/* scan beam */
+.scan-beam{
+  position:absolute;left:-10px;right:-10px;
+  height:3px;
+  background:linear-gradient(90deg,transparent,rgba(0,220,255,.9),rgba(255,255,255,.95),rgba(0,220,255,.9),transparent);
+  box-shadow:
+    0 0 8px 3px rgba(0,200,255,.6),
+    0 0 20px 8px rgba(0,180,255,.3),
+    0 0 40px 16px rgba(0,150,255,.15);
+  z-index:20;
+  top:0;
+  transition:top 0.05s linear;
+}
+.scan-beam::before{
+  content:'';
+  position:absolute;left:0;right:0;
+  height:60px;top:-60px;
+  background:linear-gradient(to top, rgba(0,150,255,.08), transparent);
+  pointer-events:none;
+}
+.scan-beam::after{
+  content:'';
+  position:absolute;left:0;right:0;
+  height:40px;top:3px;
+  background:linear-gradient(to bottom, rgba(0,200,255,.06), transparent);
+  pointer-events:none;
+}
+
+/* scan beam hidden state */
+.scan-beam.hidden{display:none;}
+
+/* ── RIGHT PANEL — data readout ── */
+.panel-right{
+  width:240px;flex-shrink:0;
+  display:flex;flex-direction:column;gap:12px;
+  padding-left:32px;
+}
+.data-card{
+  opacity:0;transform:translateX(20px);
+  transition:opacity .5s ease,transform .5s ease;
+  background:rgba(0,30,60,.5);
+  border:1px solid rgba(0,200,255,.1);
+  border-radius:6px;padding:10px 14px;
+}
+.data-card.revealed{opacity:1;transform:translateX(0);}
+.dc-label{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.12em;color:rgba(0,200,255,.4);margin-bottom:5px;text-transform:uppercase;}
+.dc-value{font-size:15px;font-weight:500;margin-bottom:3px;}
+.dc-sub{font-size:12px;opacity:.4;font-family:'Roboto Mono',monospace;line-height:1.5;}
+
+/* scan complete overlay */
+.scan-complete{
+  position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+  font-family:'Roboto Mono',monospace;font-size:11px;letter-spacing:.14em;
+  color:rgba(0,255,160,.7);text-transform:uppercase;
+  opacity:0;transition:opacity .8s ease;
+  white-space:nowrap;
+}
+.scan-complete.show{opacity:1;}
+
+/* xray complete — product glow */
+.xray-wrap.complete .product-silhouette{
+  filter:drop-shadow(0 0 30px rgba(0,150,255,.5)) drop-shadow(0 0 60px rgba(0,80,200,.3));
+}
+
+/* layer highlight ring */
+.layer-ring{
+  position:absolute;left:-8px;right:-8px;
+  opacity:0;transition:opacity .3s;pointer-events:none;
+  border-radius:4px;
+  border:1px solid;
+  box-shadow:0 0 12px currentColor;
+}
+.layer-ring.active{opacity:.5;}
+
+/* Coordinates display */
+.coord{
+  font-family:'Roboto Mono',monospace;font-size:9px;
+  color:rgba(0,200,255,.2);letter-spacing:.08em;
+  position:absolute;
+}
+.coord-tl{top:-16px;left:0;}
+.coord-br{bottom:-16px;right:0;}
+
+/* restart button */
+.restart-btn{
+  position:absolute;bottom:22px;left:50%;transform:translateX(-50%);
+  font-family:'Roboto Mono',monospace;font-size:10px;
+  letter-spacing:.14em;color:rgba(0,200,255,.35);
+  text-transform:uppercase;cursor:pointer;border:none;background:none;
+  transition:color .3s;padding:6px 12px;
+  border:1px solid rgba(0,200,255,.1);border-radius:4px;
+  opacity:0;transition:opacity .5s ease,color .3s;
+}
+.restart-btn.show{opacity:1;}
+.restart-btn:hover{color:rgba(0,200,255,.8);border-color:rgba(0,200,255,.3);}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="bg-glow"></div>
+
+  <!-- scanline UI chrome -->
+  <div class="bracket tl"></div>
+  <div class="bracket tr"></div>
+  <div class="bracket bl"></div>
+  <div class="bracket br"></div>
+
+  <!-- logo -->
+  <div class="logo">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 82.327" style="height:28px;width:auto;opacity:.65;">
+      <g transform="translate(-73.059 -205.194)">
+        <g transform="translate(146.785 230.903)">
+          <path d="M239.057,274.037a1.008,1.008,0,0,1,.6-1.827,1,1,0,0,1,.633.194,5.337,5.337,0,0,0,3.444,1.265c1.336,0,2.179-.633,2.179-1.546v-.035c0-.879-.492-1.353-2.776-1.88-2.618-.633-4.094-1.406-4.094-3.673V266.5c0-2.108,1.757-3.567,4.2-3.567a6.764,6.764,0,0,1,3.9,1.142.975.975,0,0,1,.475.861,1,1,0,0,1-1.019,1,1.049,1.049,0,0,1-.562-.158,5.117,5.117,0,0,0-2.829-.932c-1.265,0-2,.651-2,1.458v.036c0,.948.562,1.371,2.934,1.932,2.6.633,3.936,1.564,3.936,3.6v.035c0,2.3-1.81,3.673-4.393,3.673A7.656,7.656,0,0,1,239.057,274.037Z" transform="translate(-238.635 -262.932)" fill="#a0c4d8"/><path d="M266.773,265.33h-2.987a1,1,0,0,1,0-2h8.171a1,1,0,0,1,0,2h-3v9.313a1.089,1.089,0,0,1-2.179,0Z" transform="translate(-252.031 -263.151)" fill="#a0c4d8"/><path d="M285.613,274l4.569-10.191a1.371,1.371,0,0,1,1.3-.879h.106a1.348,1.348,0,0,1,1.283.879L297.439,274a.941.941,0,0,1,.123.456,1.013,1.013,0,0,1-1.019,1.037,1.113,1.113,0,0,1-1.054-.756l-1-2.3h-5.974l-1.037,2.372a1.039,1.039,0,0,1-1,.685.99.99,0,0,1-1-1A1.106,1.106,0,0,1,285.613,274Zm8.048-3.479L291.5,265.55l-2.161,4.973Z" transform="translate(-264.617 -262.932)" fill="#a0c4d8"/>
+          <path d="M317.868,264.416a1.073,1.073,0,0,1,1.089-1.09h4.428a4.44,4.44,0,0,1,3.216,1.09,2.755,2.755,0,0,1,.826,2.038v.035a2.929,2.929,0,0,1-1.758,2.741c1.441.492,2.442,1.318,2.442,2.987v.035c0,2.2-1.81,3.374-4.551,3.374h-4.6a1.073,1.073,0,0,1-1.089-1.09Zm5.078,4.094c1.388,0,2.32-.545,2.32-1.669v-.036c0-.967-.773-1.564-2.161-1.564h-3.11v3.268Zm.633,5.2c1.476,0,2.372-.58,2.372-1.687v-.035c0-1.037-.826-1.652-2.53-1.652h-3.426v3.374Z" transform="translate(-282.588 -263.151)" fill="#a0c4d8"/>
+          <path d="M346.632,264.2a1.081,1.081,0,0,1,2.161,0v10.332a1.081,1.081,0,0,1-2.161,0Z" transform="translate(-298.544 -263.041)" fill="#a0c4d8"/>
+          <path d="M358.864,264.2a1.08,1.08,0,0,1,2.161,0v9.348H366.6a.984.984,0,1,1,0,1.968h-6.643a1.072,1.072,0,0,1-1.089-1.09Z" transform="translate(-305.329 -263.041)" fill="#a0c4d8"/>
+          <path d="M240.292,315.275V305.154a1.073,1.073,0,0,1,1.09-1.09h7.152a.975.975,0,0,1,.967.966.964.964,0,0,1-.967.967h-6.08v3.2h5.289a.979.979,0,0,1,.966.984.96.96,0,0,1-.966.949h-5.289v3.3h6.167a.975.975,0,0,1,.967.967.964.964,0,0,1-.967.966h-7.24A1.073,1.073,0,0,1,240.292,315.275Z" transform="translate(-239.554 -285.749)" fill="#a0c4d8"/>
+          <path d="M266.73,304.974a1.084,1.084,0,0,1,1.089-1.09h.228a1.362,1.362,0,0,1,1.125.632l6.15,7.961v-7.556a1.063,1.063,0,0,1,2.126,0v10.333a1.05,1.05,0,0,1-1.054,1.072h-.088a1.359,1.359,0,0,1-1.125-.65l-6.326-8.188v7.8a1.063,1.063,0,0,1-2.126,0Z" transform="translate(-254.22 -285.64)" fill="#a0c4d8"/>
+          <path d="M296.678,309.987v-.035a6.266,6.266,0,0,1,6.343-6.361,6.672,6.672,0,0,1,4.2,1.248,1.1,1.1,0,0,1,.439.879,1.076,1.076,0,0,1-1.072,1.072,1.135,1.135,0,0,1-.668-.246,4.675,4.675,0,0,0-2.987-.966,4.16,4.16,0,0,0-3.989,4.34v.035a4.108,4.108,0,0,0,4.182,4.393,5.024,5.024,0,0,0,2.97-.932v-2.3h-2.425a.945.945,0,0,1-.966-.931.96.96,0,0,1,.966-.949H307.1a1.073,1.073,0,0,1,1.09,1.09v3.286a1.494,1.494,0,0,1-.756,1.371,7.836,7.836,0,0,1-4.376,1.336A6.1,6.1,0,0,1,296.678,309.987Z" transform="translate(-270.833 -285.487)" fill="#a0c4d8"/>
+          <path d="M329.113,304.939a1.081,1.081,0,0,1,2.161,0v10.332a1.081,1.081,0,0,1-2.161,0Z" transform="translate(-288.826 -285.64)" fill="#a0c4d8"/>
+          <path d="M341.344,304.974a1.084,1.084,0,0,1,1.09-1.09h.228a1.361,1.361,0,0,1,1.124.632l6.151,7.961v-7.556a1.063,1.063,0,0,1,2.126,0v10.333a1.05,1.05,0,0,1-1.054,1.072h-.088a1.359,1.359,0,0,1-1.125-.65l-6.326-8.188v7.8a1.063,1.063,0,0,1-2.126,0Z" transform="translate(-295.611 -285.64)" fill="#a0c4d8"/>
+          <path d="M372.516,315.275V305.154a1.073,1.073,0,0,1,1.09-1.09h7.151a.975.975,0,0,1,.967.966.964.964,0,0,1-.967.967h-6.08v3.2h5.289a.979.979,0,0,1,.967.984.96.96,0,0,1-.967.949h-5.289v3.3h6.167a.975.975,0,0,1,.967.967.964.964,0,0,1-.967.966h-7.239A1.073,1.073,0,0,1,372.516,315.275Z" transform="translate(-312.903 -285.749)" fill="#a0c4d8"/>
+          <path d="M398.953,315.275V305.154a1.073,1.073,0,0,1,1.09-1.09h7.151a.975.975,0,0,1,.966.966.963.963,0,0,1-.966.967h-6.08v3.2H406.4a.979.979,0,0,1,.967.984.96.96,0,0,1-.967.949h-5.289v3.3h6.167a.975.975,0,0,1,.967.967.963.963,0,0,1-.967.966h-7.239A1.073,1.073,0,0,1,398.953,315.275Z" transform="translate(-327.568 -285.749)" fill="#a0c4d8"/>
+          <path d="M425.389,305.154a1.073,1.073,0,0,1,1.09-1.09h4.393a4.957,4.957,0,0,1,3.55,1.23,3.719,3.719,0,0,1,1.019,2.653v.035a3.64,3.64,0,0,1-2.794,3.673l2.355,2.97a1.251,1.251,0,0,1,.351.826,1.019,1.019,0,0,1-1.037,1,1.235,1.235,0,0,1-1.054-.562l-2.987-3.813h-2.723v3.3a1.081,1.081,0,0,1-2.162,0Zm5.325,5.008c1.546,0,2.53-.809,2.53-2.056v-.035c0-1.318-.949-2.038-2.548-2.038h-3.145v4.129Z" transform="translate(-342.233 -285.749)" fill="#a0c4d8"/>
+          <path d="M454.194,304.939a1.081,1.081,0,0,1,2.161,0v10.332a1.081,1.081,0,0,1-2.161,0Z" transform="translate(-358.212 -285.64)" fill="#a0c4d8"/>
+          <path d="M466.425,304.974a1.084,1.084,0,0,1,1.09-1.09h.228a1.36,1.36,0,0,1,1.124.632l6.151,7.961v-7.556a1.063,1.063,0,0,1,2.126,0v10.333a1.05,1.05,0,0,1-1.054,1.072H476a1.359,1.359,0,0,1-1.125-.65l-6.326-8.188v7.8a1.063,1.063,0,0,1-2.126,0Z" transform="translate(-364.997 -285.64)" fill="#a0c4d8"/>
+          <path d="M496.374,309.987v-.035a6.266,6.266,0,0,1,6.343-6.361,6.674,6.674,0,0,1,4.2,1.248,1.1,1.1,0,0,1,.439.879,1.076,1.076,0,0,1-1.072,1.072,1.136,1.136,0,0,1-.668-.246,4.674,4.674,0,0,0-2.987-.966,4.161,4.161,0,0,0-3.989,4.34v.035a4.109,4.109,0,0,0,4.182,4.393,5.024,5.024,0,0,0,2.97-.932v-2.3h-2.425a.945.945,0,0,1-.967-.931.96.96,0,0,1,.967-.949h3.426a1.073,1.073,0,0,1,1.09,1.09v3.286a1.493,1.493,0,0,1-.756,1.371,7.834,7.834,0,0,1-4.375,1.336A6.1,6.1,0,0,1,496.374,309.987Z" transform="translate(-381.61 -285.487)" fill="#a0c4d8"/>
+        </g>
+        <g transform="translate(73.058 205.194)">
+          <path d="M139.87,272.2,119.8,252.13l-.036,19.629,10.275,10.275Z" transform="translate(-98.966 -231.231)" fill="#1e247a"/>
+          <rect width="14.315" height="14.326" transform="translate(10.326 51.29) rotate(-45)" fill="#1a1c58"/>
+          <path d="M73.058,272.209l9.832,9.832,10.267-10.267-.047-19.617Z" transform="translate(-73.058 -231.246)" fill="#3d4797"/>
+          <g transform="translate(20.952 41.852)">
+            <path d="M186.917,319.249l-20.063-20.063-.036,19.629,10.256,10.256Z" transform="translate(-146.022 -299.186)" fill="#eb3e17"/>
+            <path d="M153.427,344.7,143.3,354.826l10.085,10.085,10.146-10.1Z" transform="translate(-132.978 -324.436)" fill="#e3001b"/>
+            <path d="M120.114,319.265l9.832,9.832,10.267-10.267-.047-19.617Z" transform="translate(-120.114 -299.201)" fill="#f77a0c"/>
+          </g>
+          <g transform="translate(20.953)">
+            <path d="M186.919,225.221l-20.1-20.027v19.593l10.267,10.267Z" transform="translate(-146.023 -205.194)" fill="#002e87"/>
+            <rect width="14.315" height="14.313" transform="translate(10.326 30.354) rotate(-45)" fill="#112261"/>
+            <path d="M120.115,225.25l9.832,9.832,10.267-10.267V205.246Z" transform="translate(-120.115 -205.223)" fill="#1d5ba8"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <div class="logo-div"></div>
+    <div class="logo-label">Product <span>DNA</span> X-Ray</div>
+  </div>
+
+  <!-- scan status -->
+  <div class="scan-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText" style="font-size:10px;">INITIALIZING</span>
+  </div>
+
+  <!-- headline -->
+  <div class="headline">
+    <div class="headline-title">Дигиталното <span>ДНК</span> на продукта</div>
+    <div class="headline-sub">Product Identity X-Ray · StabilID Architecture · 2025</div>
+  </div>
+
+  <!-- main layout -->
+  <div class="xray-layout">
+
+    <!-- LEFT panel -->
+    <div class="panel-left">
+      <!-- Layer 04 -->
+      <div class="layer-info" id="li-04" style="border-color:rgba(127,119,221,.6);background:rgba(83,74,183,.08);" onclick="highlightLayer(3)">
+        <div class="li-num">LAYER 04</div>
+        <div class="li-name" style="color:#afa9ec;">Compliance Layer</div>
+        <div class="li-desc">Digital Product Passport — верифицируема идентичност по EU регулация</div>
+        <div class="li-chips">
+          <span class="li-chip" style="background:rgba(127,119,221,.15);color:#afa9ec;border:1px solid rgba(127,119,221,.2);">DPP</span>
+          <span class="li-chip" style="background:rgba(127,119,221,.15);color:#afa9ec;border:1px solid rgba(127,119,221,.2);">GS1</span>
+          <span class="li-chip" style="background:rgba(127,119,221,.15);color:#afa9ec;border:1px solid rgba(127,119,221,.2);">EU 2027</span>
+        </div>
+      </div>
+      <!-- Layer 03 -->
+      <div class="layer-info" id="li-03" style="border-color:rgba(55,138,221,.6);background:rgba(55,138,221,.08);" onclick="highlightLayer(2)">
+        <div class="li-num">LAYER 03</div>
+        <div class="li-name" style="color:#85b7eb;">Digital Identity Layer</div>
+        <div class="li-desc">Всяко сканиране е събитие — динамичен URL, analytics, anti-counterfeit</div>
+        <div class="li-chips">
+          <span class="li-chip" style="background:rgba(55,138,221,.15);color:#85b7eb;border:1px solid rgba(55,138,221,.2);">BlueBite</span>
+          <span class="li-chip" style="background:rgba(55,138,221,.15);color:#85b7eb;border:1px solid rgba(55,138,221,.2);">GS1 Link</span>
+        </div>
+      </div>
+      <!-- Layer 02 -->
+      <div class="layer-info" id="li-02" style="border-color:rgba(93,168,85,.6);background:rgba(93,168,85,.08);" onclick="highlightLayer(1)">
+        <div class="li-num">LAYER 02</div>
+        <div class="li-name" style="color:#97c459;">Code Intelligence Layer</div>
+        <div class="li-desc">Уникален сериен код за всяка единица — никои два продукта не съвпадат</div>
+        <div class="li-chips">
+          <span class="li-chip" style="background:rgba(93,168,85,.15);color:#97c459;border:1px solid rgba(93,168,85,.2);">CoLOS</span>
+          <span class="li-chip" style="background:rgba(93,168,85,.15);color:#97c459;border:1px solid rgba(93,168,85,.2);">GS1 DataMatrix</span>
+        </div>
+      </div>
+      <!-- Layer 01 -->
+      <div class="layer-info" id="li-01" style="border-color:rgba(136,135,128,.5);background:rgba(136,135,128,.06);" onclick="highlightLayer(0)">
+        <div class="li-num">LAYER 01</div>
+        <div class="li-name" style="color:#d0cec6;">Physical Execution</div>
+        <div class="li-desc">Принтерът вписва кода в материята — основата на всичко</div>
+        <div class="li-chips">
+          <span class="li-chip" style="background:rgba(136,135,128,.12);color:#b4b2a9;border:1px solid rgba(136,135,128,.2);">Markem-Imaje</span>
+          <span class="li-chip" style="background:rgba(136,135,128,.12);color:#b4b2a9;border:1px solid rgba(136,135,128,.2);">INSTELMA</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER product -->
+    <div class="xray-center">
+      <div class="xray-wrap" id="xrayWrap">
+
+        <div class="coord coord-tl" id="coordTL">N 42°08' E 24°45'</div>
+        <div class="coord coord-br" id="coordBR">SN: #0000</div>
+
+        <!-- product SVG outline — stylized bottle/package -->
+        <svg class="product-silhouette" viewBox="0 0 220 480" xmlns="http://www.w3.org/2000/svg">
+          <!-- outer glow shape -->
+          <defs>
+            <filter id="xglow">
+              <feGaussianBlur stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <clipPath id="productClip">
+              <path d="M88 0 L88 40 Q88 50 70 55 Q40 65 30 100 L30 420 Q30 450 50 460 L170 460 Q190 450 190 420 L190 100 Q180 65 150 55 Q132 50 132 40 L132 0 Z"/>
+            </clipPath>
+          </defs>
+          <!-- filled body -->
+          <path d="M88 0 L88 40 Q88 50 70 55 Q40 65 30 100 L30 420 Q30 450 50 460 L170 460 Q190 450 190 420 L190 100 Q180 65 150 55 Q132 50 132 40 L132 0 Z"
+            fill="rgba(0,20,50,.6)" stroke="rgba(0,180,255,.25)" stroke-width="1"/>
+          <!-- bottle neck details -->
+          <line x1="88" y1="0" x2="88" y2="40" stroke="rgba(0,180,255,.15)" stroke-width="0.5"/>
+          <line x1="132" y1="0" x2="132" y2="40" stroke="rgba(0,180,255,.15)" stroke-width="0.5"/>
+          <!-- horizontal section lines -->
+          <line x1="30" y1="100" x2="190" y2="100" stroke="rgba(0,180,255,.1)" stroke-width="0.5" stroke-dasharray="3 4"/>
+          <line x1="30" y1="220" x2="190" y2="220" stroke="rgba(0,180,255,.1)" stroke-width="0.5" stroke-dasharray="3 4"/>
+          <line x1="30" y1="340" x2="190" y2="340" stroke="rgba(0,180,255,.1)" stroke-width="0.5" stroke-dasharray="3 4"/>
+          <!-- measurement lines -->
+          <line x1="18" y1="100" x2="24" y2="100" stroke="rgba(0,200,255,.2)" stroke-width="0.5"/>
+          <line x1="18" y1="220" x2="24" y2="220" stroke="rgba(0,200,255,.2)" stroke-width="0.5"/>
+          <line x1="18" y1="340" x2="24" y2="340" stroke="rgba(0,200,255,.2)" stroke-width="0.5"/>
+          <line x1="18" y1="460" x2="24" y2="460" stroke="rgba(0,200,255,.2)" stroke-width="0.5"/>
+          <text x="14" y="103" font-family="Roboto Mono" font-size="6" fill="rgba(0,200,255,.2)" text-anchor="end">04</text>
+          <text x="14" y="223" font-family="Roboto Mono" font-size="6" fill="rgba(0,200,255,.2)" text-anchor="end">03</text>
+          <text x="14" y="343" font-family="Roboto Mono" font-size="6" fill="rgba(0,200,255,.2)" text-anchor="end">02</text>
+          <text x="14" y="463" font-family="Roboto Mono" font-size="6" fill="rgba(0,200,255,.2)" text-anchor="end">01</text>
+
+          <!-- ── GS1 MARKING on bottle — upper label zone ── -->
+          <!-- background label area -->
+          <rect x="46" y="108" width="128" height="50" rx="3"
+            fill="rgba(0,10,25,.5)" stroke="rgba(0,200,255,.12)" stroke-width="0.5"/>
+
+          <!-- GS1 QR Code — pixel matrix 11×11 rendered as small rects -->
+          <g id="qr" transform="translate(52,112)" opacity="0.85">
+            <!-- quiet zone outline -->
+            <rect x="-1" y="-1" width="36" height="36" fill="none" stroke="rgba(0,200,255,.15)" stroke-width="0.4"/>
+            <!-- QR modules — simplified GS1-style pattern -->
+            <!-- finder pattern top-left -->
+            <rect x="0" y="0" width="9" height="9" rx="0.5" fill="rgba(220,235,255,.9)"/>
+            <rect x="1.5" y="1.5" width="6" height="6" rx="0.3" fill="rgba(0,10,25,.85)"/>
+            <rect x="3" y="3" width="3" height="3" rx="0.2" fill="rgba(220,235,255,.9)"/>
+            <!-- finder pattern top-right -->
+            <rect x="24" y="0" width="9" height="9" rx="0.5" fill="rgba(220,235,255,.9)"/>
+            <rect x="25.5" y="1.5" width="6" height="6" rx="0.3" fill="rgba(0,10,25,.85)"/>
+            <rect x="27" y="3" width="3" height="3" rx="0.2" fill="rgba(220,235,255,.9)"/>
+            <!-- finder pattern bottom-left -->
+            <rect x="0" y="24" width="9" height="9" rx="0.5" fill="rgba(220,235,255,.9)"/>
+            <rect x="1.5" y="25.5" width="6" height="6" rx="0.3" fill="rgba(0,10,25,.85)"/>
+            <rect x="3" y="27" width="3" height="3" rx="0.2" fill="rgba(220,235,255,.9)"/>
+            <!-- data modules — scattered pattern in data area -->
+            <rect x="11" y="1" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="14" y="1" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="17" y="1" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="20" y="2" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="11" y="4" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="16" y="4" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="20" y="5" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="12" y="7" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="15" y="7" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="19" y="7" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="10" y="10" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="15" y="10" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="19" y="10" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="22" y="10" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="11" y="13" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="14" y="13" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="20" y="13" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="10" y="16" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="14" y="16" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="17" y="16" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="22" y="16" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="11" y="19" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="16" y="19" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="20" y="19" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="10" y="22" width="2" height="3" fill="rgba(220,235,255,.8)"/>
+            <rect x="14" y="24" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="19" y="24" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="22" y="24" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="11" y="27" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="15" y="27" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="19" y="28" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="22" y="27" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="24" y="11" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="27" y="11" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="24" y="14" width="3" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="24" y="17" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="27" y="17" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="24" y="20" width="2" height="3" fill="rgba(220,235,255,.8)"/>
+            <rect x="27" y="20" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="30" y="11" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="30" y="14" width="2" height="3" fill="rgba(220,235,255,.8)"/>
+            <rect x="30" y="20" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+            <rect x="30" y="24" width="2" height="2" fill="rgba(220,235,255,.8)"/>
+          </g>
+
+          <!-- human readable lot / exp -->
+          <g transform="translate(92,112)">
+            <text x="0" y="9" font-family="Roboto Mono" font-size="5.5" fill="rgba(0,200,255,.4)" letter-spacing=".05em">(01)05941234567890</text>
+            <text x="0" y="18" font-family="Roboto Mono" font-size="5.5" fill="rgba(0,200,255,.4)" letter-spacing=".05em">(21)BG-2025-04817</text>
+            <text x="0" y="27" font-family="Roboto Mono" font-size="5.5" fill="rgba(0,200,255,.4)" letter-spacing=".05em">(10)L2504  (17)261231</text>
+            <!-- label text -->
+            <text x="0" y="39" font-family="Roboto Mono" font-size="4.5" fill="rgba(0,200,255,.22)" letter-spacing=".04em">LOT: L2504   EXP: 31.12.2026</text>
+          </g>
+
+          <!-- pointer line from QR to label -->
+          <line x1="88" y1="100" x2="70" y2="112" stroke="rgba(0,200,255,.15)" stroke-width="0.5" stroke-dasharray="2 2"/>
+        </svg>
+
+        <!-- layer fills clipped to product shape -->
+        <svg style="position:absolute;inset:0;width:220px;height:480px;" viewBox="0 0 220 480">
+          <defs>
+            <clipPath id="productClip2">
+              <path d="M88 0 L88 40 Q88 50 70 55 Q40 65 30 100 L30 420 Q30 450 50 460 L170 460 Q190 450 190 420 L190 100 Q180 65 150 55 Q132 50 132 40 L132 0 Z"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#productClip2)">
+            <!-- Layer 01 — Physical — bottom quarter -->
+            <rect id="fill-01" x="0" y="340" width="220" height="140" fill="rgba(136,135,128,.0)" style="transition:fill .8s ease;"/>
+            <!-- Layer 02 — Code — second quarter -->
+            <rect id="fill-02" x="0" y="220" width="220" height="120" fill="rgba(93,168,85,.0)" style="transition:fill .8s ease;"/>
+            <!-- Layer 03 — Digital — third quarter -->
+            <rect id="fill-03" x="0" y="100" width="220" height="120" fill="rgba(55,138,221,.0)" style="transition:fill .8s ease;"/>
+            <!-- Layer 04 — Compliance — top -->
+            <rect id="fill-04" x="0" y="0" width="220" height="100" fill="rgba(127,119,221,.0)" style="transition:fill .8s ease;"/>
+          </g>
+        </svg>
+
+        <!-- scan beam -->
+        <div class="scan-beam hidden" id="scanBeam"></div>
+
+        <!-- highlight rings -->
+        <div class="layer-ring" id="ring-01" style="top:340px;height:140px;color:rgba(136,135,128,.6);border-color:rgba(136,135,128,.4);"></div>
+        <div class="layer-ring" id="ring-02" style="top:220px;height:120px;color:rgba(93,168,85,.6);border-color:rgba(93,168,85,.4);"></div>
+        <div class="layer-ring" id="ring-03" style="top:100px;height:120px;color:rgba(55,138,221,.6);border-color:rgba(55,138,221,.4);"></div>
+        <div class="layer-ring" id="ring-04" style="top:0px;height:100px;color:rgba(127,119,221,.6);border-color:rgba(127,119,221,.4);"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT data panel -->
+    <div class="panel-right">
+      <div class="data-card" id="dc-04">
+        <div class="dc-label" style="color:rgba(127,119,221,.5);">Compliance · 04</div>
+        <div class="dc-value" style="color:#afa9ec;">DPP Record</div>
+        <div class="dc-sub">EU/2024/1781 · Verified</div>
+      </div>
+      <div class="data-card" id="dc-03">
+        <div class="dc-label" style="color:rgba(55,138,221,.5);">Digital Identity · 03</div>
+        <div class="dc-value" style="color:#85b7eb;">847 сканирания</div>
+        <div class="dc-sub">Last: 14:32 · Sofia · Consumer</div>
+      </div>
+      <div class="data-card" id="dc-02">
+        <div class="dc-label" style="color:rgba(93,168,85,.5);">Serialization · 02</div>
+        <div class="dc-value" style="color:#97c459;">#BG-2025-04817</div>
+        <div class="dc-sub">Batch 2025-04 · Line 3 · 09:14</div>
+      </div>
+      <div class="data-card" id="dc-01">
+        <div class="dc-label" style="color:rgba(136,135,128,.5);">Physical · 01</div>
+        <div class="dc-value" style="color:#d0cec6;">Markem-Imaje 9450</div>
+        <div class="dc-sub">CIJ · Print OK · GS1 DataMatrix ✓</div>
+        <div class="dc-sub" style="margin-top:3px;">Mettler-Toledo · Weight 748g ✓ · Metal ✓</div>
+        <div class="dc-sub" style="margin-top:3px;">INSTELMA · Label applied · Pos ±0.5mm ✓</div>
+      </div>
+      <!-- total -->
+      <div class="data-card" id="dc-total" style="border-color:rgba(235,62,23,.2);background:rgba(235,62,23,.04);">
+        <div class="dc-label" style="color:rgba(235,62,23,.5);">Стабил Инженеринг</div>
+        <div class="dc-value" style="color:#eb8060;font-size:12px;">4 / 4 слоя активни</div>
+        <div class="dc-sub">stabilengineering.com</div>
+      </div>
+    </div>
+
+  </div><!-- /layout -->
+
+  <!-- scan complete -->
+  <div class="scan-complete" id="scanComplete">■ SCAN COMPLETE — PRODUCT DNA VERIFIED</div>
+
+  <!-- restart -->
+  <button class="restart-btn" id="restartBtn" onclick="startScan()">↺ RESTART SCAN</button>
+
+</div>
+
+<script>
+var scanning = false;
+var scanY = 0;
+var rafId = null;
+var layerRevealedAt = [340, 220, 100, 0]; // y positions where each layer is revealed
+var layersRevealed = [false, false, false, false];
+var totalHeight = 480;
+
+var layerColors = [
+  'rgba(136,135,128,.18)',
+  'rgba(93,168,85,.18)',
+  'rgba(55,138,221,.18)',
+  'rgba(127,119,221,.18)'
+];
+
+var layerIds = ['01','02','03','04'];
+
+function setStatus(txt) {
+  document.getElementById('statusText').textContent = txt;
+}
+
+function revealLayer(i) {
+  if (layersRevealed[i]) return;
+  layersRevealed[i] = true;
+  var id = layerIds[i];
+
+  // fill
+  document.getElementById('fill-' + id).style.fill = layerColors[i];
+
+  // left panel
+  var li = document.getElementById('li-' + id);
+  li.classList.add('revealed');
+
+  // right panel — reveal in reverse order (04 first)
+  var dcId = 'dc-' + id;
+  setTimeout(function(){ document.getElementById(dcId).classList.add('revealed'); }, 200);
+}
+
+function highlightLayer(i) {
+  // clear all rings
+  document.querySelectorAll('.layer-ring').forEach(function(r){ r.classList.remove('active'); });
+  var id = layerIds[i];
+  if (layersRevealed[i]) {
+    document.getElementById('ring-' + id).classList.add('active');
+    setTimeout(function(){ document.getElementById('ring-' + id).classList.remove('active'); }, 1500);
+  }
+}
+
+function animateScan() {
+  var beam = document.getElementById('scanBeam');
+  var wrap = document.getElementById('xrayWrap');
+  var wrapH = 480;
+
+  // speed: pixels per frame (~2.5px at 60fps = ~3 seconds for full scan)
+  var speed = 2.2;
+  scanY += speed;
+  beam.style.top = scanY + 'px';
+
+  // update coordinate readout
+  var pct = scanY / wrapH;
+  document.getElementById('coordBR').textContent = 'SN: #' + String(Math.floor(pct * 9999)).padStart(4,'0');
+
+  // check layer reveals (scan goes top→bottom, layers are ordered 04,03,02,01 top to bottom)
+  // Layer 04: top (y=0-100) → reveal when beam passes y=50
+  if (scanY > 50 && !layersRevealed[3]) revealLayer(3);
+  if (scanY > 160 && !layersRevealed[2]) revealLayer(2);
+  if (scanY > 280 && !layersRevealed[1]) revealLayer(1);
+  if (scanY > 400 && !layersRevealed[0]) revealLayer(0);
+
+  // update status
+  if (scanY < 100) setStatus('SCANNING — COMPLIANCE');
+  else if (scanY < 220) setStatus('SCANNING — DIGITAL IDENTITY');
+  else if (scanY < 340) setStatus('SCANNING — SERIALIZATION');
+  else if (scanY < 480) setStatus('SCANNING — PHYSICAL');
+
+  if (scanY >= wrapH + 20) {
+    // done
+    beam.classList.add('hidden');
+    scanning = false;
+    setStatus('SCAN COMPLETE');
+    document.getElementById('statusDot').style.background = '#00ff88';
+    document.getElementById('statusDot').style.boxShadow = '0 0 6px #00ff88';
+    document.getElementById('scanComplete').classList.add('show');
+    document.getElementById('dc-total').classList.add('revealed');
+    document.getElementById('restartBtn').classList.add('show');
+    wrap.classList.add('complete');
+    return;
+  }
+
+  rafId = requestAnimationFrame(animateScan);
+}
+
+function startScan() {
+  // reset
+  if (rafId) cancelAnimationFrame(rafId);
+  scanning = true;
+  scanY = -10;
+  layersRevealed = [false,false,false,false];
+
+  // reset fills
+  layerIds.forEach(function(id){
+    document.getElementById('fill-' + id).style.fill = 'rgba(0,0,0,0)';
+  });
+
+  // reset panels
+  document.querySelectorAll('.layer-info').forEach(function(el){ el.classList.remove('revealed'); });
+  document.querySelectorAll('.data-card').forEach(function(el){ el.classList.remove('revealed'); });
+  document.querySelectorAll('.layer-ring').forEach(function(r){ r.classList.remove('active'); });
+  document.getElementById('scanComplete').classList.remove('show');
+  document.getElementById('restartBtn').classList.remove('show');
+  document.getElementById('xrayWrap').classList.remove('complete');
+
+  // reset status dot
+  document.getElementById('statusDot').style.background = '#00c8ff';
+  document.getElementById('statusDot').style.boxShadow = '0 0 6px #00c8ff';
+
+  // show beam
+  var beam = document.getElementById('scanBeam');
+  beam.classList.remove('hidden');
+  beam.style.top = '-10px';
+
+  setStatus('SCANNING...');
+
+  setTimeout(function(){
+    rafId = requestAnimationFrame(animateScan);
+  }, 600);
+}
+
+// animate coordinate counter before scan
+function animateCoord() {
+  var n = 0;
+  var iv = setInterval(function(){
+    n++;
+    document.getElementById('coordTL').textContent = 'N 42°' + String(Math.floor(Math.random()*60)).padStart(2,'0') + "' E 24°" + String(Math.floor(Math.random()*60)).padStart(2,'0') + "'";
+    if (n > 8) { clearInterval(iv); document.getElementById('coordTL').textContent = 'N 42°08\' E 24°45\''; startScan(); }
+  }, 120);
+}
+
+// boot sequence
+setTimeout(function(){
+  setStatus('CALIBRATING...');
+  setTimeout(animateCoord, 1000);
+}, 800);
+</script>
+</body>
+</html>
